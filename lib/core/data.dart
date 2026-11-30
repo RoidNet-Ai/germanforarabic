@@ -1113,6 +1113,55 @@ const a2 = Pack(
       ['Und wie war der Film?', 'وكيف كان الفيلم؟', 'And how was the film?'],
       ['Er war sehr lustig.', 'كان مضحكاً جداً.', 'It was very funny.'],
     ]),
+    Dialog('Reading: My day', 'قراءة: يومي', [
+      [
+        'Jeden Morgen stehe ich um sieben Uhr auf.',
+        'كل صباح أستيقظ في السابعة.',
+        'Every morning I get up at seven.',
+      ],
+      [
+        'Zum Frühstück trinke ich Tee und esse Brot.',
+        'في الفطور أشرب الشاي وآكل الخبز.',
+        'At breakfast I drink tea and eat bread.',
+      ],
+      [
+        'Danach fahre ich mit dem Bus zur Arbeit.',
+        'بعد ذلك أذهب بالحافلة إلى العمل.',
+        'Then I go to work by bus.',
+      ],
+      [
+        'Am Abend treffe ich meine Freunde.',
+        'في المساء ألتقي بأصدقائي.',
+        'In the evening I meet my friends.',
+      ],
+      [
+        'Gestern sind wir ins Kino gegangen und hatten viel Spaß.',
+        'أمس ذهبنا إلى السينما وتسلّينا كثيراً.',
+        'Yesterday we went to the cinema and had a lot of fun.',
+      ],
+    ]),
+    Dialog('Reading: A trip to Berlin', 'قراءة: رحلة إلى برلين', [
+      [
+        'Nächste Woche fahre ich nach Berlin.',
+        'الأسبوع القادم أسافر إلى برلين.',
+        'Next week I am going to Berlin.',
+      ],
+      [
+        'Ich bleibe drei Nächte im Hotel.',
+        'سأبقى ثلاث ليال في الفندق.',
+        'I will stay three nights in a hotel.',
+      ],
+      [
+        'Ich möchte Museen besuchen und am Fluss spazieren gehen.',
+        'أودّ زيارة المتاحف والتمشي على النهر.',
+        'I would like to visit museums and walk by the river.',
+      ],
+      [
+        'Wenn das Wetter schön ist, mache ich eine Bootsfahrt.',
+        'إن كان الطقس جميلاً سأقوم بنزهة بالقارب.',
+        'If the weather is nice I will take a boat trip.',
+      ],
+    ]),
   ],
   [
     Word('die Apotheke', 'صيدلية', 'pharmacy', 'health'),
