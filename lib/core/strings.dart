@@ -65,8 +65,7 @@ class S {
     'stats_h': 'Your progress',
     'stat_row': 'Seen {s} of {t}. Due now: {d}. Mastered: {m}.',
     'roundn': 'Questions per round',
-    'defaults_note':
-        'Ten questions a round is a starting value. Change it here.',
+    'defaults_note': 'Ten questions a round is a starting value. Change it here.',
     'language': 'Language',
     'privacy': 'Privacy',
     'privacy_note': 'Everything stays on this phone, including your progress. No account and no sign-up.',
@@ -114,7 +113,7 @@ class S {
     'mode2': 'من المعنى إلى الكلمة الألمانية (كتابة)',
     'mode3': 'اختبار القواعد (اختيار)',
     'q0': 'ما معنى هذه الكلمة؟',
-    'q1': 'أي كلمة فرنسية تعني هذا؟',
+    'q1': 'أي كلمة ألمانية تعني هذا؟',
     'q2': 'اكتب الكلمة الألمانية لـ:',
     'q3': 'اختر الصيغة الصحيحة:',
     'type_word': 'اكتب الكلمة الألمانية',
@@ -132,8 +131,7 @@ class S {
     'defaults_note': 'عشرة أسئلة في الجولة قيمة مبدئية. غيّرها هنا.',
     'language': 'اللغة',
     'privacy': 'الخصوصية',
-    'privacy_note':
-        'كل شيء يبقى على هذا الهاتف بما في ذلك تقدمك. بلا حساب وبلا تسجيل.',
+    'privacy_note': 'كل شيء يبقى على هذا الهاتف بما في ذلك تقدمك. بلا حساب وبلا تسجيل.',
     'disclaimer': 'محتوى تعليمي أصلي من معرفة المؤلف ولم يراجعه معلم ألمانية بعد. تطبيق مستقل غير تابع لأي حكومة أو مدرسة أو جهة امتحانات.',
     'ar_note': 'النص العربي لم يراجعه بعد متحدث أصلي.',
     'info_title': 'عن التطبيق',
