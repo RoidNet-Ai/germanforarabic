@@ -22,6 +22,38 @@ Future<void> _font(String family, List<String> paths) async {
   await loader.load();
 }
 
+/// Builds the store face from stock sources and returns its paths.
+///
+/// The face the store frames used to load lived at /home/sandbox and could
+/// not be rebuilt anywhere else. This runs tool/merge_store_fonts.py, which
+/// merges the Flutter SDK's own Roboto with the stock Noto faces, and fails
+/// loudly if that is not possible - a silent fallback would render a face
+/// the app does not draw.
+List<String> _storeFonts() {
+  final script = File('tool/merge_store_fonts.py');
+  if (!script.existsSync()) {
+    fail('store fonts: ${script.path} is missing.');
+  }
+  final run = Process.runSync('python3', [script.path]);
+  if (run.exitCode != 0) {
+    fail(
+      'store fonts: merge_store_fonts.py failed (exit ${run.exitCode}).\n'
+      '${run.stdout}${run.stderr}',
+    );
+  }
+  final paths = [
+    'build/store_fonts/NotoMerged-Regular.ttf',
+    'build/store_fonts/NotoMerged-Bold.ttf',
+  ];
+  for (final path in paths) {
+    final face = File(path);
+    if (!face.existsSync() || face.lengthSync() < 10000) {
+      fail('store fonts: merge produced no usable $path');
+    }
+  }
+  return paths;
+}
+
 void main() {
   testWidgets(
     'store screenshots',
@@ -34,10 +66,7 @@ void main() {
       await _font('MaterialIcons', [
         '$sdk/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
       ]);
-      await _font('Roboto', [
-        '/home/sandbox/fonts/NotoSansMerged-Regular.ttf',
-        '/home/sandbox/fonts/NotoSansMerged-Bold.ttf',
-      ]);
+      await _font('Roboto', _storeFonts());
 
       tester.view.physicalSize = const Size(1290, 2796);
       tester.view.devicePixelRatio = 3;
