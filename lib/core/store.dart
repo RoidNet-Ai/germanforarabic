@@ -1,6 +1,9 @@
+import 'dart:ui';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'config.dart';
+import 'strings.dart';
 
 /// On-device settings. Nothing leaves the phone.
 class Store {
@@ -9,7 +12,14 @@ class Store {
   static Future<Store> open() async =>
       Store(await SharedPreferences.getInstance());
 
-  String get locale => _p.getString('locale') ?? AppValues.defaultLocale;
+  /// A saved choice wins; otherwise the phone's own language decides, so an
+  /// Arabic phone opens in Arabic on first launch.
+  String get locale {
+    final saved = _p.getString('locale');
+    if (saved != null && kLocales.contains(saved)) return saved;
+    final code = PlatformDispatcher.instance.locale.languageCode;
+    return kLocales.contains(code) ? code : AppValues.defaultLocale;
+  }
   Future<void> setLocale(String v) => _p.setString('locale', v);
 
   /// Editable numeric setting. [def] is only a typical starting value.
