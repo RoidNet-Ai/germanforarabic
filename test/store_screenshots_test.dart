@@ -22,6 +22,11 @@ Future<void> _font(String family, List<String> paths) async {
   await loader.load();
 }
 
+final _captureSubdir =
+    Platform.environment['CAPTURE_SUBDIR'] ?? 'store_shots';
+final _shotSize = Platform.environment['SHOT_SIZE'] ?? '1290x2796';
+final _shotDpr = Platform.environment['SHOT_DPR'] ?? '3';
+
 void main() {
   testWidgets(
     'store screenshots',
@@ -43,8 +48,10 @@ void main() {
         'assets/fonts/noto/NotoSans-Bold.ttf',
       ]);
 
-      tester.view.physicalSize = const Size(1290, 2796);
-      tester.view.devicePixelRatio = 3;
+      final parts = _shotSize.split('x');
+      tester.view.physicalSize =
+          Size(double.parse(parts[0]), double.parse(parts[1]));
+      tester.view.devicePixelRatio = double.parse(_shotDpr);
       addTearDown(tester.view.reset);
 
       for (final lang in ['en', 'ar']) {
@@ -71,9 +78,9 @@ void main() {
           await tester.runAsync(() async {
             final boundary =
                 key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-            final image = await boundary.toImage(pixelRatio: 3);
+            final image = await boundary.toImage(pixelRatio: double.parse(_shotDpr));
             final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-            final file = File('build/store_shots/$lang/$n.png')
+            final file = File('build/$_captureSubdir/$lang/$n.png')
               ..createSync(recursive: true);
             file.writeAsBytesSync(bytes!.buffer.asUint8List());
           });
@@ -82,13 +89,13 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
         await shoot(); // 1: learn home
 
-        // 2: lessons
-        await tester.tap(find.byType(ChoiceChip).at(1));
+        // 2: lessons (two pack chips come first, then Sounds/Lessons/Dialogues/Words)
+        await tester.tap(find.byType(ChoiceChip).at(3));
         await settle();
         await shoot();
 
         // 3: words
-        await tester.tap(find.byType(ChoiceChip).at(3));
+        await tester.tap(find.byType(ChoiceChip).at(5));
         await settle();
         await shoot();
 
@@ -114,6 +121,20 @@ void main() {
 
         // 8: settings tab
         await tester.tap(find.byType(NavigationDestination).at(4));
+        await settle();
+        await shoot();
+
+        // 9: dialogues (learn tab, dialogues chip)
+        await tester.tap(find.byType(NavigationDestination).at(0));
+        await settle();
+        await tester.tap(find.byType(ChoiceChip).at(4));
+        await settle();
+        await shoot();
+
+        // 10: the second pack, sounds
+        await tester.tap(find.byType(ChoiceChip).at(1));
+        await settle();
+        await tester.tap(find.byType(ChoiceChip).at(2));
         await settle();
         await shoot();
       }

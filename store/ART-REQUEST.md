@@ -38,20 +38,19 @@ That writes:
 - Target paths: `store/screenshots/graphics/feature-en.png`,
   `store/screenshots/graphics/feature-ar.png`.
 
-## 3. Store screenshots (from the app's own screens, not from art)
+## 3. Store screenshots (done from the app's own screens)
 
-These are captured from the real app, so they are not art to draw. The capture
-harness is `test/store_screenshots_test.dart` (eight screens per language at
-1290x2796) and it is ready to run once the icon is installed:
+Captured from the real app by `test/store_screenshots_test.dart` and composed by
+`store/screenshots/tools/make_banners.py`:
 
-| Store | What is needed per locale |
+| Store | State |
 | --- | --- |
-| Apple iPhone | 10 frames at 1290x2796 (`en`, `ar`) |
-| Apple iPad | 10 frames at 2064x2752 (`en`, `ar`) |
-| Apple header | 3840x1646 per locale |
-| Apple search | 3840x2560 per locale |
-| Play phone | 8 frames per language |
-| Play feature graphic | 1024x500 per language (item 2) |
-| Play icon | 512x512 (derived from the master) |
+| Apple iPhone | 10 frames per locale at 1290x2796 in `store/screenshots/app-store/{en,ar}` |
+| Apple iPad | 10 frames per locale at 2064x2752 in `store/screenshots/ipad/{en,ar}` |
+| Apple header | 3840x1646 per locale in `store/screenshots/app-store-header` |
+| Apple search | 3840x2560 per locale in `store/screenshots/search-ads` |
+| Play phone | 8 frames per language in `store/screenshots/google-play/{en,ar}` |
+| Play feature graphic | 1024x500 per language (item 2, from Musa) |
+| Play icon | 512x512 (derived from the master by `tools/install_icon.py`) |
 
-No frame may show a price, the word "free"/"مجاني", a discount or a paywall.
+No frame shows a price, the word "free"/"مجاني", a discount or a paywall.
