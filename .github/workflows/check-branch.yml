@@ -1,9 +1,0 @@
-name: Check branch
-on:
-  push:
-    branches-ignore: [main]
-permissions:
-  contents: read
-jobs:
-  check:
-    uses: RoidNet-Ai/roidnet-workflows/.github/workflows/flutter-check.yml@main
