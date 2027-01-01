@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/ads/ads_init.dart';
@@ -50,11 +49,7 @@ class GermanForArabic extends StatelessWidget {
     darkTheme: _theme(Brightness.dark),
     locale: Locale(store.locale),
     supportedLocales: const [Locale('en'), Locale('ar')],
-    localizationsDelegates: const [
-      GlobalMaterialLocalizations.delegate,
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
-    ],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
     home: HomePage(store: store),
   );
 }

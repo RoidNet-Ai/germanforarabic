@@ -82,13 +82,13 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
         await shoot(); // 1: learn home
 
-        // 2: sounds
-        await tester.tap(find.byType(ChoiceChip).first);
+        // 2: lessons
+        await tester.tap(find.byType(ChoiceChip).at(1));
         await settle();
         await shoot();
 
         // 3: words
-        await tester.tap(find.byType(ChoiceChip).last);
+        await tester.tap(find.byType(ChoiceChip).at(3));
         await settle();
         await shoot();
 

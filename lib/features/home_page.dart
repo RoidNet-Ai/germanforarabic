@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -63,7 +64,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       setState(() => tab = 0);
       return;
     }
-    final now = DateTime.now();
+    final now = clock.now();
     final last = _lastBack;
     if (last != null && now.difference(last) < backWindow) {
       SystemNavigator.pop();
