@@ -27,85 +27,96 @@ void main() {
     'store screenshots',
     skip: Platform.environment['STORE_SHOTS'] == null,
     (tester) async {
-      SharedPreferences.setMockInitialValues({});
       final sdk =
           Platform.environment['FLUTTER_ROOT'] ??
           '${Platform.environment['HOME']}/flutter';
       await _font('MaterialIcons', [
         '$sdk/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
       ]);
-      await _font('Roboto', [
-        '/home/sandbox/fonts/NotoSansMerged-Regular.ttf',
-        '/home/sandbox/fonts/NotoSansMerged-Bold.ttf',
+      await _font('Almarai', [
+        'assets/fonts/almarai/Almarai-Regular.ttf',
+        'assets/fonts/almarai/Almarai-Bold.ttf',
+        'assets/fonts/almarai/Almarai-ExtraBold.ttf',
+      ]);
+      await _font('Noto Sans', [
+        'assets/fonts/noto/NotoSans-Regular.ttf',
+        'assets/fonts/noto/NotoSans-Bold.ttf',
       ]);
 
       tester.view.physicalSize = const Size(1290, 2796);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
 
-      final store = await Store.open();
-      final key = GlobalKey();
-      await tester.pumpWidget(
-        RepaintBoundary(
-          key: key,
-          child: GermanForArabic(store: store),
-        ),
-      );
+      for (final lang in ['en', 'ar']) {
+        SharedPreferences.setMockInitialValues({'locale': lang});
+        final store = await Store.open();
+        final key = GlobalKey();
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: key,
+            child: GermanForArabic(store: store),
+          ),
+        );
 
-      Future<void> settle() async {
-        for (var i = 0; i < 6; i++) {
-          await tester.pump(const Duration(milliseconds: 400));
+        Future<void> settle() async {
+          for (var i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 400));
+          }
         }
-      }
 
-      var n = 0;
-      var lang = 'en';
-      Future<void> shoot() async {
-        n++;
-        await settle();
-        await tester.runAsync(() async {
-          final boundary =
-              key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-          final image = await boundary.toImage(pixelRatio: 3);
-          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-          final file = File('build/store_shots/$lang/$n.png')
-            ..createSync(recursive: true);
-          file.writeAsBytesSync(bytes!.buffer.asUint8List());
-        });
-      }
+        var n = 0;
+        Future<void> shoot() async {
+          n++;
+          await settle();
+          await tester.runAsync(() async {
+            final boundary =
+                key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+            final image = await boundary.toImage(pixelRatio: 3);
+            final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+            final file = File('build/store_shots/$lang/$n.png')
+              ..createSync(recursive: true);
+            file.writeAsBytesSync(bytes!.buffer.asUint8List());
+          });
+        }
 
-      await tester.pump(const Duration(seconds: 1));
-      Future<void> run() async {
-        await tester.tap(find.byIcon(Icons.school));
+        await tester.pump(const Duration(seconds: 1));
+        await shoot(); // 1: learn home
+
+        // 2: sounds
+        await tester.tap(find.byType(ChoiceChip).first);
         await settle();
         await shoot();
-        await tester.tap(find.byType(ChoiceChip).at(3));
-        await settle();
-        await tester.tap(find.byType(ExpansionTile).at(2));
-        await settle();
-        await shoot();
-        await tester.tap(find.byIcon(Icons.quiz));
+
+        // 3: words
+        await tester.tap(find.byType(ChoiceChip).last);
         await settle();
         await shoot();
-        await tester.tap(find.byType(FilledButton).at(0));
+
+        // 4: practice tab
+        await tester.tap(find.byType(NavigationDestination).at(1));
         await settle();
         await shoot();
-        await tester.tap(find.byType(OutlinedButton).at(1));
+
+        // 5: a quiz question
+        await tester.tap(find.byType(FilledButton).first);
         await settle();
         await shoot();
-        await tester.tap(find.byIcon(Icons.insights));
+
+        // 6: progress tab
+        await tester.tap(find.byType(NavigationDestination).at(2));
+        await settle();
+        await shoot();
+
+        // 7: info tab
+        await tester.tap(find.byType(NavigationDestination).at(3));
+        await settle();
+        await shoot();
+
+        // 8: settings tab
+        await tester.tap(find.byType(NavigationDestination).at(4));
         await settle();
         await shoot();
       }
-
-      await run();
-      await tester.tap(find.byIcon(Icons.settings));
-      await settle();
-      await tester.tap(find.text('العربية'));
-      await settle();
-      lang = 'ar';
-      n = 0;
-      await run();
     },
   );
 }

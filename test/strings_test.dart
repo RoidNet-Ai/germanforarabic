@@ -1,3 +1,4 @@
+import 'package:germanforarabic/core/config/app_config.dart';
 import 'package:germanforarabic/core/strings.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -11,9 +12,8 @@ void main() {
       }
     }
   });
-  test('app name is identical across locales', () {
-    for (final l in kLocales) {
-      expect(S(l).t('app_name'), S('en').t('app_name'));
-    }
+  test('app name matches AppConfig in each locale', () {
+    expect(S('en').t('app_name'), AppConfig.appNameEn);
+    expect(S('ar').t('app_name'), AppConfig.appNameAr);
   });
 }

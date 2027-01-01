@@ -2,10 +2,15 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/ads/ad_flow.dart';
+import '../core/ads/inline_ad_card.dart';
+import '../core/billing.dart';
 import '../core/data.dart';
+import '../core/free_gate.dart';
 import '../core/logic.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
+import '../ui/paywall.dart';
 
 class _Q {
   _Q(this.item, this.skill, this.opts);
@@ -14,9 +19,15 @@ class _Q {
 }
 
 class PracticeTab extends StatefulWidget {
-  const PracticeTab({super.key, required this.store, required this.s});
+  const PracticeTab({
+    super.key,
+    required this.store,
+    required this.s,
+    this.onBreak,
+  });
   final Store store;
   final S s;
+  final Future<void> Function()? onBreak;
   @override
   State<PracticeTab> createState() => _PracticeTabState();
 }
@@ -45,15 +56,28 @@ class _PracticeTabState extends State<PracticeTab> {
   String mean(Word w) => ar ? w.ar : w.en;
   String tr(Word w) => w.t;
 
+  int _totalFor(int sk) => sk == 3
+      ? pack.quiz.length
+      : [
+          for (final w in pack.words)
+            if (topic == null || w.topic == topic) w,
+        ].length;
+
+  int _allowedFor(int sk) => sk == 3
+      ? freeLimit(pack.quiz.length, bonus: Billing.bonusQuestions)
+      : freeLimit(_totalFor(sk));
+
   void start(int sk) {
     final p = pack;
     final n = st.d('roundn', 10).toInt();
-    final pool = sk == 3
+    final full = sk == 3
         ? [for (var i = 0; i < p.quiz.length; i++) i]
         : [
             for (var i = 0; i < p.words.length; i++)
               if (topic == null || p.words[i].topic == topic) i,
           ];
+    final allowed = _allowedFor(sk);
+    final pool = full.take(allowed).toList();
     final ids = pickSession(st, p, sk, pool, n, today(DateTime.now()), rnd);
     qs = [
       for (final i in ids)
@@ -94,6 +118,56 @@ class _PracticeTabState extends State<PracticeTab> {
     setState(() {});
   }
 
+  Future<void> _rewarded() async {
+    final earned = await AdFlow.rewarded();
+    if (!mounted) return;
+    if (earned) {
+      await Billing.addBonusQuestions(kRewardQuestions);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(s.t('rewardEarned'))),
+        );
+        setState(() {});
+      }
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(s.t('rewardFailed'))),
+      );
+    }
+  }
+
+  Widget _gateCard(ThemeData theme, int sk) {
+    final total = _totalFor(sk);
+    final allowed = _allowedFor(sk);
+    if (allowed >= total) return const SizedBox.shrink();
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              s.f('freeCounter', {'n': '$allowed', 't': '$total'}),
+              style: theme.textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 6),
+            Text(s.t('freeLimitNote'), style: theme.textTheme.bodySmall),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: _rewarded,
+              child: Text(s.t('watchAdMore')),
+            ),
+            const SizedBox(height: 6),
+            FilledButton(
+              onPressed: () => showPaywall(context, s: s),
+              child: Text(s.t('unlockAll')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget choiceButton(String label, VoidCallback? on, {bool ltrText = false}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 8),
@@ -114,148 +188,163 @@ class _PracticeTabState extends State<PracticeTab> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final p = pack;
-    if (qs.isEmpty || qi >= qs.length) {
-      final done = qs.isNotEmpty && qi >= qs.length;
-      final topics = <String>[];
-      for (final w in p.words) {
-        if (!topics.contains(w.topic)) topics.add(w.topic);
-      }
-      return ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (done)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                  s.f('score', {'r': '$right', 'n': '${qs.length}'}),
-                  style: theme.textTheme.headlineSmall,
-                ),
-              ),
-            ),
-          Text(s.t('topic'), style: theme.textTheme.titleMedium),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
+    return ListenableBuilder(
+      listenable: Billing.isPro,
+      builder: (context, _) {
+        if (qs.isEmpty || qi >= qs.length) {
+          final done = qs.isNotEmpty && qi >= qs.length;
+          final topics = <String>[];
+          for (final w in p.words) {
+            if (!topics.contains(w.topic)) topics.add(w.topic);
+          }
+          return ListView(
+            padding: const EdgeInsets.all(16),
             children: [
-              ChoiceChip(
-                label: Text(s.t('all')),
-                selected: topic == null,
-                onSelected: (_) => setState(() => topic = null),
-              ),
-              for (final t in topics)
-                ChoiceChip(
-                  label: Text(s.t('tp_$t')),
-                  selected: topic == t,
-                  onSelected: (_) => setState(() => topic = t),
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Text(s.t('mode'), style: theme.textTheme.titleMedium),
-          const SizedBox(height: 8),
-          for (var k = 0; k < skillCount; k++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: FilledButton.tonal(
-                onPressed: () => start(k),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                ),
-                child: Text(s.t('mode$k')),
-              ),
-            ),
-          Text(s.t('sr_note'), style: theme.textTheme.bodySmall),
-        ],
-      );
-    }
-    final q = qs[qi];
-    final w = q.skill == 3 ? null : p.words[q.item];
-    final g = q.skill == 3 ? p.quiz[q.item] : null;
-    final prompt = switch (q.skill) {
-      0 => w!.t,
-      1 || 2 => mean(w!),
-      _ => ar ? g!.stemAr : g!.stemEn,
-    };
-    final correct = switch (q.skill) {
-      0 => mean(w!),
-      1 || 2 => w!.t,
-      _ => g!.opts[g.ok],
-    };
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text(
-          s.f('progress', {'i': '${qi + 1}', 'n': '${qs.length}'}),
-          style: theme.textTheme.bodySmall,
-        ),
-        const SizedBox(height: 8),
-        Text(s.t('q$skill'), style: theme.textTheme.bodyMedium),
-        const SizedBox(height: 4),
-        Text(
-          prompt,
-          style: theme.textTheme.headlineSmall,
-          textDirection: q.skill == 0 ? TextDirection.ltr : null,
-        ),
-        const SizedBox(height: 16),
-        if (q.skill == 0 || q.skill == 1)
-          for (final o in q.opts)
-            choiceButton(
-              q.skill == 0 ? mean(p.words[o]) : p.words[o].t,
-              answered
-                  ? null
-                  : () => finish(
-                      o == q.item,
-                      q.skill == 0 ? mean(p.words[o]) : p.words[o].t,
+              if (done)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(
+                      s.f('score', {'r': '$right', 'n': '${qs.length}'}),
+                      style: theme.textTheme.headlineSmall,
                     ),
-              ltrText: q.skill == 1,
+                  ),
+                ),
+              Text(s.t('topic'), style: theme.textTheme.titleMedium),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  ChoiceChip(
+                    label: Text(s.t('all')),
+                    selected: topic == null,
+                    onSelected: (_) => setState(() => topic = null),
+                  ),
+                  for (final t in topics)
+                    ChoiceChip(
+                      label: Text(s.t('tp_$t')),
+                      selected: topic == t,
+                      onSelected: (_) => setState(() => topic = t),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(s.t('mode'), style: theme.textTheme.titleMedium),
+              const SizedBox(height: 8),
+              for (var k = 0; k < skillCount; k++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: FilledButton.tonal(
+                    onPressed: () => start(k),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                    ),
+                    child: Text(s.t('mode$k')),
+                  ),
+                ),
+              _gateCard(theme, 3),
+              const SizedBox(height: 8),
+              InlineAdCard(s: s),
+              Text(s.t('sr_note'), style: theme.textTheme.bodySmall),
+            ],
+          );
+        }
+        final q = qs[qi];
+        final w = q.skill == 3 ? null : p.words[q.item];
+        final g = q.skill == 3 ? p.quiz[q.item] : null;
+        final prompt = switch (q.skill) {
+          0 => w!.t,
+          1 || 2 => mean(w!),
+          _ => ar ? g!.stemAr : g!.stemEn,
+        };
+        final correct = switch (q.skill) {
+          0 => mean(w!),
+          1 || 2 => w!.t,
+          _ => g!.opts[g.ok],
+        };
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(
+              s.f('progress', {'i': '${qi + 1}', 'n': '${qs.length}'}),
+              style: theme.textTheme.bodySmall,
             ),
-        if (q.skill == 3)
-          for (var o = 0; o < g!.opts.length; o++)
-            choiceButton(
-              g.opts[o],
-              answered ? null : () => finish(o == g.ok, g.opts[o]),
-              ltrText: true,
-            ),
-        if (q.skill == 2) ...[
-          TextField(
-            controller: typed,
-            enabled: !answered,
-            textDirection: TextDirection.ltr,
-            decoration: InputDecoration(
-              labelText: s.t('type_word'),
-              border: const OutlineInputBorder(),
-            ),
-            onSubmitted: (v) => answered ? null : finish(wordOk(v, w!.t), v),
-          ),
-          const SizedBox(height: 8),
-          FilledButton(
-            onPressed: answered
-                ? null
-                : () => finish(wordOk(typed.text, w!.t), typed.text),
-            child: Text(s.t('check')),
-          ),
-        ],
-        if (answered) ...[
-          const SizedBox(height: 12),
-          Text(
-            lastOk ? s.t('right') : s.f('wrong', {'a': correct}),
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: lastOk ? Colors.green.shade700 : theme.colorScheme.error,
-            ),
-            textDirection: lastOk || ar ? null : TextDirection.ltr,
-          ),
-          if (g != null) ...[
+            const SizedBox(height: 8),
+            Text(s.t('q$skill'), style: theme.textTheme.bodyMedium),
             const SizedBox(height: 4),
-            Text(ar ? g.explAr : g.explEn),
+            Text(
+              prompt,
+              style: theme.textTheme.headlineSmall,
+              textDirection: q.skill == 0 ? TextDirection.ltr : null,
+            ),
+            const SizedBox(height: 16),
+            if (q.skill == 0 || q.skill == 1)
+              for (final o in q.opts)
+                choiceButton(
+                  q.skill == 0 ? mean(p.words[o]) : p.words[o].t,
+                  answered
+                      ? null
+                      : () => finish(
+                          o == q.item,
+                          q.skill == 0 ? mean(p.words[o]) : p.words[o].t,
+                        ),
+                  ltrText: q.skill == 1,
+                ),
+            if (q.skill == 3)
+              for (var o = 0; o < g!.opts.length; o++)
+                choiceButton(
+                  g.opts[o],
+                  answered ? null : () => finish(o == g.ok, g.opts[o]),
+                  ltrText: true,
+                ),
+            if (q.skill == 2) ...[
+              TextField(
+                controller: typed,
+                enabled: !answered,
+                textDirection: TextDirection.ltr,
+                decoration: InputDecoration(
+                  labelText: s.t('type_word'),
+                  border: const OutlineInputBorder(),
+                ),
+                onSubmitted: (v) => answered ? null : finish(wordOk(v, w!.t), v),
+              ),
+              const SizedBox(height: 8),
+              FilledButton(
+                onPressed: answered
+                    ? null
+                    : () => finish(wordOk(typed.text, w!.t), typed.text),
+                child: Text(s.t('check')),
+              ),
+            ],
+            if (answered) ...[
+              const SizedBox(height: 12),
+              Text(
+                lastOk ? s.t('right') : s.f('wrong', {'a': correct}),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color:
+                      lastOk ? Colors.green.shade700 : theme.colorScheme.error,
+                ),
+                textDirection: lastOk || ar ? null : TextDirection.ltr,
+              ),
+              if (g != null) ...[
+                const SizedBox(height: 4),
+                Text(ar ? g.explAr : g.explEn),
+              ],
+              const SizedBox(height: 8),
+              FilledButton(
+                onPressed: () {
+                  final last = qi + 1 >= qs.length;
+                  next();
+                  if (last) {
+                    widget.onBreak?.call();
+                  }
+                },
+                child: Text(qi + 1 >= qs.length ? s.t('finish') : s.t('next')),
+              ),
+            ],
           ],
-          const SizedBox(height: 8),
-          FilledButton(
-            onPressed: next,
-            child: Text(qi + 1 >= qs.length ? s.t('finish') : s.t('next')),
-          ),
-        ],
-      ],
+        );
+      },
     );
   }
 }
