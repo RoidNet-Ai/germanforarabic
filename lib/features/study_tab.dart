@@ -120,7 +120,7 @@ class _StudyTabState extends State<StudyTab> {
                           style: theme.textTheme.titleMedium,
                         ),
                         subtitle: Text(
-                          '${ar ? l.ar : l.en}\n${ar ? l.exAr : l.exEn}',
+                          '${ar ? l.ar : l.en}\n${l.ex} · ${ar ? l.exAr : l.exEn}',
                         ),
                         isThreeLine: true,
                       )

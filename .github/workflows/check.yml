@@ -6,6 +6,7 @@ name: Check
 # The paths are the ones that can break a build. A README edit costs nothing.
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
