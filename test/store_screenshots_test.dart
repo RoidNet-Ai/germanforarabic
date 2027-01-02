@@ -91,22 +91,25 @@ void main() {
 
         // Scroll a list to its end so the last card stops cleanly above the
         // bottom bar instead of being cut by it.
-        Future<void> toEnd() async {
-          await tester.drag(find.byType(ListView).first, const Offset(0, -4000));
+        Future<void> jumpToEnd() async {
+          final s = tester.state<ScrollableState>(find.byType(Scrollable).first);
+          s.position.jumpTo(s.position.maxScrollExtent);
+          await settle();
+        }
+
+        Future<void> jumpToTop() async {
+          final s = tester.state<ScrollableState>(find.byType(Scrollable).first);
+          s.position.jumpTo(0);
           await settle();
         }
 
         // A list builds only what it can show, so the chips at the top are gone
-        // once it has been scrolled away. Put them back before the next tap.
-        Future<void> toTop() async {
-          await tester.drag(find.byType(ListView).first, const Offset(0, 4000));
-          await settle();
-        }
-
+        // once it has been scrolled away. jumpToTop puts them back before the
+        // next tap.
         await tester.pump(const Duration(seconds: 1));
-        await toEnd();
+        await jumpToEnd();
         await shoot(); // 1: learn home, scrolled to a clean end
-        await toTop();
+        await jumpToTop();
 
         // 2: lessons (two pack chips come first, then Sounds/Lessons/Dialogues/Words)
         await tester.tap(find.byType(ChoiceChip).at(3));
@@ -116,9 +119,9 @@ void main() {
         // 3: words
         await tester.tap(find.byType(ChoiceChip).at(5));
         await settle();
-        await toEnd();
+        await jumpToEnd();
         await shoot();
-        await toTop();
+        await jumpToTop();
 
         // 4: practice tab
         await tester.tap(find.byType(NavigationDestination).at(1));
