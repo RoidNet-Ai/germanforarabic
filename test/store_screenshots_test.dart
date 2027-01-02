@@ -119,6 +119,11 @@ void main() {
         // 3: words
         await tester.tap(find.byType(ChoiceChip).at(5));
         await settle();
+        for (final e in find.byType(Scrollable).evaluate()) {
+          final s = (e as StatefulElement).state as ScrollableState;
+          debugPrint('SCROLLABLE ${s.position.axis} max=${s.position.maxScrollExtent} '
+              'px=${s.position.pixels} viewport=${s.position.viewportDimension}');
+        }
         await jumpToEnd();
         await shoot();
         await jumpToTop();
