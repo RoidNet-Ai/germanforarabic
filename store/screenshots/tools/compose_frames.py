@@ -103,14 +103,27 @@ def whole_cards(shot, dpr=3.0):
         if 0 < top - bottom < 40 and bottom > bar_bottom and top < nav_top:
             cuts.append((bottom + top) // 2)
 
+    cuts = [c for c in cuts if c > bar_bottom]
     if bar_bottom < 10 or nav_top >= h or not cuts:
         return shot, {'top_is_gap': False, 'bottom_is_gap': False}
-    # The top is cut at a card boundary; the bottom is the bottom bar itself, so
-    # whatever sits under the last card (the disclosure line) stays whole.
-    band_start = cuts[0]
-    footer_start = nav_top
-    if footer_start - band_start < 0.15 * (nav_top - bar_bottom):
+
+    # Two ways to land both edges in a gap. Cut the top only (the screen is
+    # scrolled, so it starts mid-card), or cut the bottom only (the screen
+    # starts on a whole card and runs off the end). Keep whichever band is
+    # taller, so a short list is not cut down to nothing.
+    candidates = []
+    candidates.append((nav_top - cuts[0], cuts[0], nav_top))
+    bottom_cut = None
+    for c in reversed(cuts):
+        if c < nav_top - 20 and c > bar_bottom + 200:
+            bottom_cut = c
+            break
+    if bottom_cut is not None:
+        candidates.append((bottom_cut - bar_bottom, bar_bottom, bottom_cut))
+    candidates = [c for c in candidates if c[0] > 0.40 * (nav_top - bar_bottom)]
+    if not candidates:
         return shot, {'top_is_gap': False, 'bottom_is_gap': False}
+    _, band_start, footer_start = max(candidates)
 
     band = footer_start - band_start
     out = Image.new('RGB', (w, bar_bottom + band + (h - nav_top)))
