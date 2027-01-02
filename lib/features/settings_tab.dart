@@ -1,11 +1,16 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:in_app_review/in_app_review.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/calc.dart';
 import '../core/config.dart';
+import '../core/config/app_config.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
-
 import '../core/widgets/roidnet_settings_section.dart';
+
 class SettingsTab extends StatefulWidget {
   const SettingsTab({
     super.key,
@@ -27,6 +32,15 @@ class _SettingsTabState extends State<SettingsTab> {
         text: fmt(widget.store.d(d.key, d.def), d.dec),
       ),
   };
+  String version = '';
+
+  @override
+  void initState() {
+    super.initState();
+    PackageInfo.fromPlatform().then((info) {
+      if (mounted) setState(() => version = info.version);
+    }).catchError((_) {});
+  }
 
   @override
   void dispose() {
@@ -38,10 +52,35 @@ class _SettingsTabState extends State<SettingsTab> {
 
   S get s => widget.s;
 
+  Future<void> _open(String url) =>
+      launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+
+  Future<void> _rate() async {
+    final review = InAppReview.instance;
+    if (await review.isAvailable()) {
+      await review.requestReview();
+    } else {
+      await _open(AppConfig.playStoreUrl);
+    }
+  }
+
+  Future<void> _share() async {
+    final box = context.findRenderObject() as RenderBox?;
+    await SharePlus.instance.share(
+      ShareParams(
+        text: '${s.t('share_text')}\n${AppConfig.playStoreUrl}',
+        sharePositionOrigin: box == null
+            ? null
+            : box.localToGlobal(Offset.zero) & box.size,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final store = widget.store;
+    final isAr = s.rtl;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -85,19 +124,50 @@ class _SettingsTabState extends State<SettingsTab> {
           ),
         Text(s.t('defaults_note'), style: theme.textTheme.bodySmall),
         const Divider(height: 32),
+        ListTile(
+          leading: const Icon(Icons.star_rate_rounded),
+          title: Text(s.t('settings_rate')),
+          onTap: _rate,
+        ),
+        ListTile(
+          leading: const Icon(Icons.share),
+          title: Text(s.t('settings_share')),
+          onTap: _share,
+        ),
+        if (isAr)
+          ListTile(
+            leading: const Icon(Icons.chat),
+            title: Text(s.t('settings_whatsapp')),
+            onTap: () => _open(AppConfig.getWhatsappUrl('ar')),
+          )
+        else
+          ListTile(
+            leading: const Icon(Icons.email_outlined),
+            title: Text(s.t('settings_email')),
+            subtitle: const Text(AppConfig.supportEmail),
+            onTap: () => _open('mailto:${AppConfig.supportEmail}'),
+          ),
+        const Divider(height: 32),
+        Text(s.t('privacy'), style: theme.textTheme.titleMedium),
+        const SizedBox(height: 6),
+        Text(s.t('privacy_note')),
+        const SizedBox(height: 8),
+        const RoidnetSettingsSection(
+          skip: {'rate', 'share', 'privacy', 'terms'},
+        ),
         const Divider(height: 32),
         Text(s.t('disclaimer')),
         if (s.code == 'ar') ...[
           const SizedBox(height: 6),
           Text(s.t('ar_note'), style: theme.textTheme.bodySmall),
         ],
-        const Divider(height: 32),
-        Text(s.t('privacy'), style: theme.textTheme.titleMedium),
-        const SizedBox(height: 6),
-        Text(s.t('privacy_note')),
-          const SizedBox(height: 12),
-          RoidnetSettingsSection(skip: {}),
-        ],
+        const SizedBox(height: 16),
+        if (version.isNotEmpty)
+          Text(
+            '${s.t('settings_version')} $version',
+            style: theme.textTheme.bodySmall,
+          ),
+      ],
     );
   }
 }

@@ -22,90 +22,153 @@ Future<void> _font(String family, List<String> paths) async {
   await loader.load();
 }
 
+final _captureSubdir =
+    Platform.environment['CAPTURE_SUBDIR'] ?? 'store_shots';
+final _shotSize = Platform.environment['SHOT_SIZE'] ?? '1290x2796';
+final _shotDpr = Platform.environment['SHOT_DPR'] ?? '3';
+
 void main() {
   testWidgets(
     'store screenshots',
     skip: Platform.environment['STORE_SHOTS'] == null,
     (tester) async {
-      SharedPreferences.setMockInitialValues({});
       final sdk =
           Platform.environment['FLUTTER_ROOT'] ??
           '${Platform.environment['HOME']}/flutter';
       await _font('MaterialIcons', [
         '$sdk/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
       ]);
-      await _font('Roboto', [
-        '/home/sandbox/fonts/NotoSansMerged-Regular.ttf',
-        '/home/sandbox/fonts/NotoSansMerged-Bold.ttf',
+      await _font('Almarai', [
+        'assets/fonts/almarai/Almarai-Regular.ttf',
+        'assets/fonts/almarai/Almarai-Bold.ttf',
+        'assets/fonts/almarai/Almarai-ExtraBold.ttf',
+      ]);
+      await _font('Noto Sans', [
+        'assets/fonts/noto/NotoSans-Regular.ttf',
+        'assets/fonts/noto/NotoSans-Bold.ttf',
       ]);
 
-      tester.view.physicalSize = const Size(1290, 2796);
-      tester.view.devicePixelRatio = 3;
+      final parts = _shotSize.split('x');
+      tester.view.physicalSize =
+          Size(double.parse(parts[0]), double.parse(parts[1]));
+      tester.view.devicePixelRatio = double.parse(_shotDpr);
+      // A real phone draws the app below a status bar. Without this inset the
+      // app bar sits flush against row 0 and the title has no clearance.
+      tester.view.padding = FakeViewPadding(top: 24 * double.parse(_shotDpr));
       addTearDown(tester.view.reset);
 
-      final store = await Store.open();
-      final key = GlobalKey();
-      await tester.pumpWidget(
-        RepaintBoundary(
-          key: key,
-          child: GermanForArabic(store: store),
-        ),
-      );
+      for (final lang in ['en', 'ar']) {
+        SharedPreferences.setMockInitialValues({'locale': lang});
+        final store = await Store.open();
+        final key = GlobalKey();
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: key,
+            child: GermanForArabic(store: store),
+          ),
+        );
 
-      Future<void> settle() async {
-        for (var i = 0; i < 6; i++) {
-          await tester.pump(const Duration(milliseconds: 400));
+        Future<void> settle() async {
+          for (var i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 400));
+          }
         }
-      }
 
-      var n = 0;
-      var lang = 'en';
-      Future<void> shoot() async {
-        n++;
-        await settle();
-        await tester.runAsync(() async {
-          final boundary =
-              key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-          final image = await boundary.toImage(pixelRatio: 3);
-          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-          final file = File('build/store_shots/$lang/$n.png')
-            ..createSync(recursive: true);
-          file.writeAsBytesSync(bytes!.buffer.asUint8List());
-        });
-      }
+        var n = 0;
+        Future<void> shoot() async {
+          n++;
+          await settle();
+          await tester.runAsync(() async {
+            final boundary =
+                key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+            final image = await boundary.toImage(pixelRatio: double.parse(_shotDpr));
+            final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+            final file = File('build/store_shots/$_captureSubdir/$lang/$n.png')
+              ..createSync(recursive: true);
+            file.writeAsBytesSync(bytes!.buffer.asUint8List());
+          });
+        }
 
-      await tester.pump(const Duration(seconds: 1));
-      Future<void> run() async {
-        await tester.tap(find.byIcon(Icons.school));
-        await settle();
-        await shoot();
+        // Scroll a list to its end so the last card stops cleanly above the
+        // bottom bar instead of being cut by it.
+        // A lazy list grows its scroll extent as more children are built, so a
+        // single jump lands short of the real end. Keep jumping until the end
+        // stops moving; only then does the last card sit above the bottom bar.
+        Future<void> jumpToEnd() async {
+          for (var i = 0; i < 10; i++) {
+            final s =
+                tester.state<ScrollableState>(find.byType(Scrollable).first);
+            if (s.position.pixels >= s.position.maxScrollExtent - 0.5) break;
+            s.position.jumpTo(s.position.maxScrollExtent);
+            await settle();
+          }
+        }
+
+        Future<void> jumpToTop() async {
+          final s = tester.state<ScrollableState>(find.byType(Scrollable).first);
+          s.position.jumpTo(0);
+          await settle();
+        }
+
+        // A list builds only what it can show, so the chips at the top are gone
+        // once it has been scrolled away. jumpToTop puts them back before the
+        // next tap.
+        await tester.pump(const Duration(seconds: 1));
+        await jumpToEnd();
+        await shoot(); // 1: learn home, scrolled to a clean end
+        await jumpToTop();
+
+        // 2: lessons (two pack chips come first, then Sounds/Lessons/Dialogues/Words)
         await tester.tap(find.byType(ChoiceChip).at(3));
         await settle();
-        await tester.tap(find.byType(ExpansionTile).at(2));
+        await shoot();
+
+        // 3: words
+        await tester.tap(find.byType(ChoiceChip).at(5));
+        await settle();
+        await jumpToEnd();
+        await shoot();
+        await jumpToTop();
+
+        // 4: practice tab
+        await tester.tap(find.byType(NavigationDestination).at(1));
         await settle();
         await shoot();
-        await tester.tap(find.byIcon(Icons.quiz));
+
+        // 5: a quiz question
+        await tester.tap(find.byType(FilledButton).first);
         await settle();
         await shoot();
-        await tester.tap(find.byType(FilledButton).at(0));
+
+        // 6: progress tab
+        await tester.tap(find.byType(NavigationDestination).at(2));
         await settle();
         await shoot();
-        await tester.tap(find.byType(OutlinedButton).at(1));
+
+        // 7: info tab
+        await tester.tap(find.byType(NavigationDestination).at(3));
         await settle();
         await shoot();
-        await tester.tap(find.byIcon(Icons.insights));
+
+        // 8: settings tab
+        await tester.tap(find.byType(NavigationDestination).at(4));
+        await settle();
+        await shoot();
+
+        // 9: dialogues (learn tab, dialogues chip)
+        await tester.tap(find.byType(NavigationDestination).at(0));
+        await settle();
+        await tester.tap(find.byType(ChoiceChip).at(4));
+        await settle();
+        await shoot();
+
+        // 10: the second pack, sounds
+        await tester.tap(find.byType(ChoiceChip).at(1));
+        await settle();
+        await tester.tap(find.byType(ChoiceChip).at(2));
         await settle();
         await shoot();
       }
-
-      await run();
-      await tester.tap(find.byIcon(Icons.settings));
-      await settle();
-      await tester.tap(find.text('العربية'));
-      await settle();
-      lang = 'ar';
-      n = 0;
-      await run();
     },
   );
 }
