@@ -80,7 +80,7 @@ void main() {
                 key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
             final image = await boundary.toImage(pixelRatio: double.parse(_shotDpr));
             final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-            final file = File('build/$_captureSubdir/$lang/$n.png')
+            final file = File('build/store_shots/$_captureSubdir/$lang/$n.png')
               ..createSync(recursive: true);
             file.writeAsBytesSync(bytes!.buffer.asUint8List());
           });
