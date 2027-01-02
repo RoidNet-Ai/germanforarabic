@@ -96,9 +96,17 @@ void main() {
           await settle();
         }
 
+        // A list builds only what it can show, so the chips at the top are gone
+        // once it has been scrolled away. Put them back before the next tap.
+        Future<void> toTop() async {
+          await tester.drag(find.byType(ListView).first, const Offset(0, 4000));
+          await settle();
+        }
+
         await tester.pump(const Duration(seconds: 1));
         await toEnd();
-        await shoot(); // 1: learn home
+        await shoot(); // 1: learn home, scrolled to a clean end
+        await toTop();
 
         // 2: lessons (two pack chips come first, then Sounds/Lessons/Dialogues/Words)
         await tester.tap(find.byType(ChoiceChip).at(3));
@@ -110,6 +118,7 @@ void main() {
         await settle();
         await toEnd();
         await shoot();
+        await toTop();
 
         // 4: practice tab
         await tester.tap(find.byType(NavigationDestination).at(1));
