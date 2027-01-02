@@ -24,28 +24,28 @@ INK = (255, 255, 255)
 
 TITLES = {
     'en': [
-        'Learn German, step by step',
+        'The sounds of German',
         'Lessons from A1 to B1',
-        'Words with their articles',
+        'Words with their meanings',
         'Practice that makes it stick',
         'Quiz yourself, gently',
         'See how far you have come',
         'Sources and method, in the open',
         'Make the app yours',
         'Real dialogues, real situations',
-        'The sounds of German',
+        'Two levels, A1 to B1',
     ],
     'ar': [
-        'تعلّم الألمانية خطوة بخطوة',
+        'أصوات الألمانية',
         'دروس من A1 إلى B1',
-        'كلمات مع أدوات التعريف',
+        'كلمات مع معانيها',
         'تدريب يثبّت ما تعلمته',
         'اختبر نفسك بهدوء',
         'شاهد كم تقدمت',
         'المصادر والمنهج بشفافية',
         'اضبط التطبيق كما تحب',
         'حوارات حقيقية ومواقف واقعية',
-        'أصوات الألمانية',
+        'مستويان: A1 وA2-B1',
     ],
 }
 
