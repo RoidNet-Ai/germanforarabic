@@ -125,7 +125,15 @@ void main() {
               'px=${s.position.pixels} viewport=${s.position.viewportDimension}');
         }
         await jumpToEnd();
+        {
+          final st = tester.state<ScrollableState>(find.byType(Scrollable).first);
+          debugPrint('AFTER JUMP px=${st.position.pixels} max=${st.position.maxScrollExtent}');
+        }
         await shoot();
+        {
+          final st = tester.state<ScrollableState>(find.byType(Scrollable).first);
+          debugPrint('AFTER SHOOT px=${st.position.pixels}');
+        }
         await jumpToTop();
 
         // 4: practice tab
