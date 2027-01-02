@@ -52,6 +52,9 @@ void main() {
       tester.view.physicalSize =
           Size(double.parse(parts[0]), double.parse(parts[1]));
       tester.view.devicePixelRatio = double.parse(_shotDpr);
+      // A real phone draws the app below a status bar. Without this inset the
+      // app bar sits flush against row 0 and the title has no clearance.
+      tester.view.padding = FakeViewPadding(top: 24 * double.parse(_shotDpr));
       addTearDown(tester.view.reset);
 
       for (final lang in ['en', 'ar']) {
@@ -86,7 +89,15 @@ void main() {
           });
         }
 
+        // Scroll a list to its end so the last card stops cleanly above the
+        // bottom bar instead of being cut by it.
+        Future<void> toEnd() async {
+          await tester.drag(find.byType(ListView).first, const Offset(0, -4000));
+          await settle();
+        }
+
         await tester.pump(const Duration(seconds: 1));
+        await toEnd();
         await shoot(); // 1: learn home
 
         // 2: lessons (two pack chips come first, then Sounds/Lessons/Dialogues/Words)
@@ -97,6 +108,7 @@ void main() {
         // 3: words
         await tester.tap(find.byType(ChoiceChip).at(5));
         await settle();
+        await toEnd();
         await shoot();
 
         // 4: practice tab
