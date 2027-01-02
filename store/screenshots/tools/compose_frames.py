@@ -50,6 +50,76 @@ TITLES = {
 }
 
 
+def _modal(row):
+    flat = row.reshape(-1, 3)
+    packed = (flat[:, 0].astype('int64') << 16) | (flat[:, 1].astype('int64') << 8) | flat[:, 2]
+    vals, counts = __import__('numpy').unique(packed, return_counts=True)
+    v = int(vals[counts.argmax()])
+    return (v >> 16) & 255, (v >> 8) & 255, v & 255
+
+
+def whole_cards(shot, dpr=3.0):
+    """Keep only whole cards between the app bar and the bottom bar.
+
+    Card heights differ from card to card, so no scroll offset can put a card
+    boundary at both edges. Cutting the screen in the space between two cards
+    does: both edges land in a gap and no card is cut through.
+
+    Cards are outlined, not filled, so their interiors look like the page. The
+    boundaries are found from the border lines instead: a row that is dark
+    across most of the card width is a card edge, and two edges a few pixels
+    apart are the bottom of one card and the top of the next.
+    """
+    import numpy as np
+    a = np.array(shot.convert('RGB')).astype(int)
+    h, w, _ = a.shape
+
+    # The app bar is a fixed height in logical pixels: a 24 px status inset and
+    # a 56 px bar. Its bottom is arithmetic, not a guess from colours, because
+    # the bar and the page share a colour on several screens.
+    bar_bottom = int(round(80 * dpr))
+
+    nav = a[h - 2, 4]
+    nav_top = h
+    for y in range(h - 3, h // 2, -1):
+        if max(abs(a[y, 4][i] - nav[i]) for i in range(3)) <= 4:
+            nav_top = y
+        else:
+            break
+
+    x0, x1 = int(w * 0.12), int(w * 0.88)
+    frac = (a[:, x0:x1].mean(axis=2) < 150).mean(axis=1)
+    rows = np.where(frac > 0.5)[0]
+    groups = []
+    for y in rows:
+        if groups and y - groups[-1][-1] <= 2:
+            groups[-1].append(y)
+        else:
+            groups.append([y])
+    edges = [(g[0], g[-1]) for g in groups]
+    cuts = []
+    for i in range(len(edges) - 1):
+        bottom, top = edges[i][1], edges[i + 1][0]
+        if 0 < top - bottom < 40 and bottom > bar_bottom and top < nav_top:
+            cuts.append((bottom + top) // 2)
+
+    if bar_bottom < 10 or nav_top >= h or not cuts:
+        return shot, {'top_is_gap': False, 'bottom_is_gap': False}
+    # The top is cut at a card boundary; the bottom is the bottom bar itself, so
+    # whatever sits under the last card (the disclosure line) stays whole.
+    band_start = cuts[0]
+    footer_start = nav_top
+    if footer_start - band_start < 0.15 * (nav_top - bar_bottom):
+        return shot, {'top_is_gap': False, 'bottom_is_gap': False}
+
+    band = footer_start - band_start
+    out = Image.new('RGB', (w, bar_bottom + band + (h - nav_top)))
+    out.paste(shot.crop((0, 0, w, bar_bottom)), (0, 0))
+    out.paste(shot.crop((0, band_start, w, footer_start)), (0, bar_bottom))
+    out.paste(shot.crop((0, nav_top, w, h)), (0, bar_bottom + band))
+    return out, {'top_is_gap': True, 'bottom_is_gap': True}
+
+
 def gradient(size):
     w, h = size
     img = Image.new('RGB', size, BG_TOP)
@@ -74,7 +144,7 @@ def fit_font(draw, text, path, start, max_w):
     return ImageFont.truetype(path, 12)
 
 
-def compose(src, out, size, count, lang):
+def compose(src, out, size, count, lang, dpr=3.0, card_screens=()):
     W, H = size
     img = gradient((W, H))
     d = ImageDraw.Draw(img)
@@ -88,6 +158,10 @@ def compose(src, out, size, count, lang):
            direction='rtl' if rtl else 'ltr')
 
     shot = Image.open(src).convert('RGB')
+    if count in card_screens:
+        shot, info = whole_cards(shot, dpr)
+    else:
+        info = {'top_is_gap': True, 'bottom_is_gap': True, 'cropped': False}
     max_w = int(W * 0.82)
     max_h = int(H * 0.78)
     scale = min(max_w / shot.width, max_h / shot.height)
@@ -107,7 +181,7 @@ def compose(src, out, size, count, lang):
     mask = Image.new('L', (sw, sh), 0)
     ImageDraw.Draw(mask).rounded_rectangle([0, 0, sw - 1, sh - 1], radius=radius, fill=255)
     img.paste(shot, (x, y), mask)
-    return img
+    return img, info
 
 
 def main():
@@ -116,8 +190,13 @@ def main():
     ap.add_argument('--out', required=True)
     ap.add_argument('--size', required=True)
     ap.add_argument('--count', type=int, default=8)
+    ap.add_argument('--dpr', type=float, default=3.0)
+    ap.add_argument('--cards', default='1,2,3,9,10',
+                    help='capture numbers that are card lists and get the whole-card cut')
     args = ap.parse_args()
     W, H = (int(v) for v in args.size.lower().split('x'))
+    card_screens = {int(v) for v in args.cards.split(',') if v.strip()}
+    report = {'en': [], 'ar': []}
     for lang in ('en', 'ar'):
         d = os.path.join(args.out, lang)
         os.makedirs(d, exist_ok=True)
@@ -126,9 +205,14 @@ def main():
             if not os.path.exists(src):
                 print('missing', src)
                 continue
-            img = compose(src, os.path.join(d, '%02d.png' % n), (W, H), n, lang)
-            img.save(os.path.join(d, '%02d.png' % n))
+            img, info = compose(src, os.path.join(d, '%02d.png' % n), (W, H), n, lang, args.dpr, card_screens)
+            out_path = os.path.join(d, '%02d.png' % n)
+            img.save(out_path)
+            report[lang].append(dict(file='%02d.png' % n, **info))
         print('wrote', d)
+    import json
+    with open(os.path.join(args.out, 'frames.json'), 'w') as fh:
+        json.dump(report, fh, indent=1)
 
 
 if __name__ == '__main__':

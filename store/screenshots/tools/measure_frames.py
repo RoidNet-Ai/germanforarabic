@@ -62,22 +62,35 @@ def measure(path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dir', required=True)
+    ap.add_argument('--report', default=None,
+                    help='frames.json written by compose_frames.py for the same set')
     ap.add_argument('--json', action='store_true')
     args = ap.parse_args()
     files = sorted(glob.glob(os.path.join(args.dir, '*.png')))
     out = [measure(f) for f in files]
+    if args.report and os.path.exists(args.report):
+        import json
+        rep = json.load(open(args.report))
+        lang = os.path.basename(args.dir.rstrip('/'))
+        flags = {r['file']: r for r in rep.get(lang, [])}
+        for r in out:
+            f = flags.get(os.path.basename(r['file']), {})
+            r['top_is_gap'] = f.get('top_is_gap')
+            r['bottom_is_gap'] = f.get('bottom_is_gap')
     if args.json:
         import json
         print(json.dumps(out, indent=1))
         return
-    print('%-14s %5s %5s %8s %8s %8s %8s' % ('frame', 'w', 'h', 'top%', 'bottom%', 'title px', 'title%'))
+    print('%-14s %5s %5s %8s %8s %8s %8s %6s %6s' % (
+        'frame', 'w', 'h', 'top%', 'bottom%', 'title px', 'title%', 'topgap', 'botgap'))
     for r in out:
         if r.get('empty'):
             print('%-14s empty' % os.path.basename(r['file']))
             continue
-        print('%-14s %5d %5d %7.2f%% %7.2f%% %8d %7.2f%%' % (
+        print('%-14s %5d %5d %7.2f%% %7.2f%% %8d %7.2f%% %6s %6s' % (
             os.path.basename(r['file']), r['w'], r['h'], r['top_blank_pct'],
-            r['bottom_blank_pct'], r['title_ink_px'], r['title_clearance_pct']))
+            r['bottom_blank_pct'], r['title_ink_px'], r['title_clearance_pct'],
+            r.get('top_is_gap'), r.get('bottom_is_gap')))
     worst = min(out, key=lambda r: r.get('top_blank_pct', 100))
     print('\ntightest top blank: %s at %.2f%%' % (os.path.basename(worst['file']), worst['top_blank_pct']))
 
