@@ -91,10 +91,17 @@ void main() {
 
         // Scroll a list to its end so the last card stops cleanly above the
         // bottom bar instead of being cut by it.
+        // A lazy list grows its scroll extent as more children are built, so a
+        // single jump lands short of the real end. Keep jumping until the end
+        // stops moving; only then does the last card sit above the bottom bar.
         Future<void> jumpToEnd() async {
-          final s = tester.state<ScrollableState>(find.byType(Scrollable).first);
-          s.position.jumpTo(s.position.maxScrollExtent);
-          await settle();
+          for (var i = 0; i < 10; i++) {
+            final s =
+                tester.state<ScrollableState>(find.byType(Scrollable).first);
+            if (s.position.pixels >= s.position.maxScrollExtent - 0.5) break;
+            s.position.jumpTo(s.position.maxScrollExtent);
+            await settle();
+          }
         }
 
         Future<void> jumpToTop() async {
@@ -119,21 +126,8 @@ void main() {
         // 3: words
         await tester.tap(find.byType(ChoiceChip).at(5));
         await settle();
-        for (final e in find.byType(Scrollable).evaluate()) {
-          final s = (e as StatefulElement).state as ScrollableState;
-          debugPrint('SCROLLABLE ${s.position.axis} max=${s.position.maxScrollExtent} '
-              'px=${s.position.pixels} viewport=${s.position.viewportDimension}');
-        }
         await jumpToEnd();
-        {
-          final st = tester.state<ScrollableState>(find.byType(Scrollable).first);
-          debugPrint('AFTER JUMP px=${st.position.pixels} max=${st.position.maxScrollExtent}');
-        }
         await shoot();
-        {
-          final st = tester.state<ScrollableState>(find.byType(Scrollable).first);
-          debugPrint('AFTER SHOOT px=${st.position.pixels}');
-        }
         await jumpToTop();
 
         // 4: practice tab
